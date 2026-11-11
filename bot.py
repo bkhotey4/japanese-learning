@@ -116,7 +116,7 @@ from data.anime_data import ANIME_QUOTES
 from data.progress_manager import (
     get_user_progress, advance_user_level, reset_user_progress,
     record_daily_activity, add_mistake, get_mistakes, remove_mistake,
-    unlock_badge, BADGES_INFO, set_user_schedule, set_user_schedule_mode,
+    unlock_badge, BADGES_INFO, set_user_schedule,
     advance_kana_day, toggle_user_schedule, get_leaderboard,
     get_last_push_date, set_last_push_date
 )
@@ -2406,7 +2406,7 @@ async def scheduled_minute_checker():
             # ----------------------------------------------------
             # 模式 B (週二、週四): 🏪 日本生活旅遊情境實戰卡
             # ----------------------------------------------------
-            elif weekday in (1, 3):
+            elif weekday in (1, 3) or (weekday in (0, 2, 4) and not JPOP_SONGS):
                 sc_keys = ["convenience", "izakaya", "ramen", "hotel"]
                 sc_idx = (prog.get("kana_day", 1) - 1) % len(sc_keys)
                 chosen_key = sc_keys[sc_idx]
@@ -3187,29 +3187,31 @@ async def quest_reset_command(interaction: discord.Interaction):
     await interaction.response.send_message("🔄 您的關卡進度已重置為 **【第 1 關】**（打卡天數、勳章、錯題本與推播設定都會保留）！隨時輸入 `/quest` 重新挑戰！", ephemeral=True)
 
 
-# /schedule 指令 (支援平日/假日自訂時間、開關切換與推播內容模式)
-@bot.tree.command(name="schedule", description="查看、自訂推播時間（平日/假日）、推播模式（主線闖關/五十音每日循環/兩者皆要）或切換開關")
+# 每日推播依星期輪替的內容（與 scheduled_minute_checker 的分支一致）
+WEEKLY_PUSH_PLAN = [
+    ("週一・三・五", "🎵 J-POP 名曲微電台（沒有歌詞資料時改推情境實戰卡）"),
+    ("週二・四", "🏪 日本生活旅遊情境實戰卡"),
+    ("週六", "⚔️ 主線闖關晉級"),
+    ("週日", "⛩️ 開運御神籤＋一週回顧"),
+]
+
+
+# /schedule 指令 (支援平日/假日自訂時間與開關切換；推播內容依星期自動輪替)
+@bot.tree.command(name="schedule", description="查看每日推播內容、自訂推播時間（平日/假日）或開啟/暫停推播")
 @app_commands.describe(
-    action="選擇操作：查看排程狀態、設定平日時間、設定假日時間、設定推播模式、或切換開關",
-    time="設定推播時間 (格式如 08:30、10:30 或 21:00)",
-    mode="設定推播內容模式 (主線闖關 / 五十音每日循環 / 兩者皆要)"
+    action="選擇操作：查看排程狀態、設定平日時間、設定假日時間、或切換開關",
+    time="設定推播時間 (格式如 08:30、10:30 或 21:00)"
 )
 @app_commands.choices(action=[
     app_commands.Choice(name="📅 查看目前排程狀態 (View)", value="view"),
     app_commands.Choice(name="⏰ 設定平日推播時間 (Set Weekday)", value="set_weekday"),
     app_commands.Choice(name="🏖️ 設定假日推播時間 (Set Weekend)", value="set_weekend"),
-    app_commands.Choice(name="📚 設定推播內容模式 (Set Mode)", value="set_mode"),
     app_commands.Choice(name="🔔 開啟 / 暫停推播 (Toggle)", value="toggle"),
-], mode=[
-    app_commands.Choice(name="🌟 兩者皆要 (五十音音聲漫遊 + 主線闖關雙重滿足)", value="both"),
-    app_commands.Choice(name="🔤 五十音音聲漫遊 (每期1行＋語音＋10站悠閒巡迴)", value="kana"),
-    app_commands.Choice(name="⚔️ 主線系統化闖關 (系統化情境關卡與按鈕測驗)", value="quest"),
 ])
 async def schedule_command(
     interaction: discord.Interaction,
     action: app_commands.Choice[str] = None,
-    time: str = None,
-    mode: app_commands.Choice[str] = None
+    time: str = None
 ):
     act = action.value if action else "view"
     user_id = interaction.user.id
@@ -3245,25 +3247,6 @@ async def schedule_command(
         await interaction.response.send_message(embed=embed)
         return
 
-    elif act == "set_mode":
-        chosen_mode = mode.value if mode else "both"
-        set_user_schedule_mode(user_id, chosen_mode)
-        mode_names = {
-            "both": "🌟 兩者皆要（五十音音聲漫遊 ＋ 主線闖關課程）",
-            "kana": "🔤 五十音音聲漫遊（每期 1 行假名＋發音音檔＋10 站悠閒巡迴）",
-            "quest": "⚔️ 主線系統化闖關（系統化生活情境關卡）"
-        }
-        embed = discord.Embed(
-            title="📚 推播內容模式已更新！",
-            description=(
-                f"已將您的推播內容設定為：**{mode_names.get(chosen_mode, chosen_mode)}**！\n\n"
-                f"時間一到，機器人將依照此偏好為您推送專屬學習卡片與音檔！"
-            ),
-            color=discord.Color.green()
-        )
-        await interaction.response.send_message(embed=embed)
-        return
-
     elif act == "toggle":
         new_state = toggle_user_schedule(user_id)
         state_str = "🟢 已恢復自動推播！" if new_state else "🔴 已暫停定時推播。"
@@ -3279,15 +3262,8 @@ async def schedule_command(
         sched_weekday = prog.get("schedule_time", "21:00")
         sched_weekend = prog.get("schedule_weekend_time", "10:30")
         is_enabled = prog.get("schedule_enabled", True)
-        curr_mode = prog.get("schedule_mode", "both")
-        kana_day = prog.get("kana_day", 1)
         status_icon = "🟢 定時推播運行中" if (scheduled_minute_checker.is_running() and is_enabled) else "🔴 已暫停推播"
-
-        mode_descs = {
-            "both": "🌟 兩者皆要（五十音漫遊卡片 ＋ 主線情境關卡雙重推播）",
-            "kana": "🔤 五十音音聲漫遊（推送 1 行假名、發音音檔，10 站悠閒巡迴）",
-            "quest": "⚔️ 主線系統化闖關（旅遊/生活金句與按鈕測驗）"
-        }
+        plan_lines = "".join(f"　{days}：{content}\n" for days, content in WEEKLY_PUSH_PLAN)
 
         embed = discord.Embed(
             title="📅 日語課程排程與推播狀態",
@@ -3295,15 +3271,13 @@ async def schedule_command(
                 f"• 💼 **平日推播時間（週一～週五）**：**【{sched_weekday}】**\n"
                 f"• 🏖️ **假日推播時間（週六・週日）**：**【{sched_weekend}】**\n"
                 f"• ⚡ **當前運行狀態**：`{status_icon}`\n"
-                f"• 🎯 **推播內容模式**：`{mode_descs.get(curr_mode, curr_mode)}`\n"
-                f"• 🌸 **五十音漫遊進度**：目前來到 **第 {kana_day} / {len(KANA_ROWS)} 站**\n"
+                f"• 🎯 **每日推播內容（依星期自動輪替）**：\n{plan_lines}"
                 + ("• 📬 **發送目標**：您的 Discord 私人訊息 (DM)\n\n" if user_id == PUSH_TARGET_USER_ID else
                    "• 📬 **發送目標**：⚠️ 定時推播目前只發給機器人擁有者（.env 的 DISCORD_OWNER_ID），您的設定會保存但不會收到私訊\n\n")
                 + "------------------------------------\n"
                 f"💡 **快速調整提示**：\n"
                 f"• `/schedule action:設定平日推播時間 time:21:00`\n"
                 f"• `/schedule action:設定假日推播時間 time:10:30`\n"
-                f"• `/schedule action:設定推播內容模式 mode:五十音音聲漫遊`\n"
                 f"• `/schedule action:開啟/暫停推播`"
             ),
             color=discord.Color.from_rgb(255, 160, 60)
