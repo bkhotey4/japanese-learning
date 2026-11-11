@@ -235,6 +235,49 @@ CARD_CHOICES = [
 load_dotenv()
 TOKEN = os.getenv("DISCORD_BOT_TOKEN")
 
+# 網頁版日語學習道場（GitHub Pages）。換網址時在 .env 設定 JP_WEB_URL 即可
+WEB_URL = (os.getenv("JP_WEB_URL") or "https://bkhotey4.github.io/japanese-learning/").rstrip("/") + "/"
+WEB_LINKS = [
+    ("🏠 道場首頁", ""),
+    ("🗓️ 今日挑戰", "#/daily"),
+    ("🃏 單字卡", "#/cards"),
+    ("👨‍🏫 何博士五十音課", "#/hobi"),
+    ("🎮 五十音消除遊戲", "#/kana/game"),
+    ("🍜 情境會話", "#/talk"),
+    ("✍️ 手寫練習板", "handwriting.html"),
+    ("🌸 五十音播放器", "kana_player.html"),
+]
+
+
+def web_url(path: str = "") -> str:
+    return WEB_URL + path
+
+
+def build_web_links_view(paths=None) -> discord.ui.View:
+    """網頁版的連結按鈕（手機、電腦點了都會直接打開網站）。"""
+    view = discord.ui.View(timeout=None)
+    for label, path in WEB_LINKS:
+        if paths is None or path in paths:
+            view.add_item(discord.ui.Button(label=label, style=discord.ButtonStyle.link, url=web_url(path)))
+    return view
+
+
+def build_web_links_embed() -> discord.Embed:
+    return discord.Embed(
+        title="🌐【網頁版日語學習道場】手機、電腦都能直接開",
+        description=(
+            "點下方按鈕直接打開網站對應的功能，不用記指令：\n\n"
+            "• 🗓️ **今日挑戰**：每天一組新題目，3 分鐘\n"
+            "• 🃏 **單字卡**：照記憶曲線排複習，記得的越隔越久\n"
+            "• 👨‍🏫 **何博士五十音課**：15 堂互動課，講解＋練習\n"
+            "• 🎮 **五十音消除遊戲**、✍️ **手寫練習板**、🌸 **五十音播放器**\n"
+            "• 🍜 **情境會話**：拉麵店、超商、飯店、居酒屋角色扮演\n\n"
+            "📲 在網站的「我的」頁面可以把它安裝成 App。"
+        ),
+        url=WEB_URL,
+        color=discord.Color.from_rgb(255, 107, 139)
+    )
+
 # 設定 Discord Bot Intents（斜線指令與按鈕互動使用預設 Intents 即可，無需開啟特權權限）
 intents = discord.Intents.default()
 
@@ -446,7 +489,7 @@ class KanaAutoPlayView(discord.ui.View):
                 f"👄 **發音秘訣**：**{card['sound_tip']}**\n\n"
                 f"📖 **實用單字**：**{card['vocab']}**（{card['vocab_tw']}）\n"
                 f"------------------------------------\n"
-                f"💻 **沉浸式音頻網頁版**：電腦可直接雙擊打開專案內之 `kana_player.html`！"
+                f"💻 **五十音播放器網頁版**：{web_url('kana_player.html')}"
             ),
             color=discord.Color.from_rgb(255, 120, 180) if not self.is_paused else discord.Color.greyple()
         )
@@ -1924,13 +1967,13 @@ def build_menu_embed(cat_key: str) -> discord.Embed:
 # 🌸【每日推播一鍵直達中樞 View (DailyHubView)】
 # ----------------------------------------------------
 class DailyHubView(discord.ui.View):
-    """每日推播一鍵直達中樞：免記指令，點擊按鈕直接開箱抽籤、歌詞、小遊戲、超商實戰與網頁遊樂園"""
+    """每日推播一鍵直達中樞：免記指令，點擊按鈕直接開箱抽籤、歌詞、小遊戲、超商實戰與網頁版道場"""
     def __init__(self, current_row_key: str = "a"):
         super().__init__(timeout=None)
         self.row_key = current_row_key
 
         # Row 0: 核心沉浸入口
-        btn_arcade = discord.ui.Button(label="🌸 0延遲日語遊樂園", style=discord.ButtonStyle.primary, row=0)
+        btn_arcade = discord.ui.Button(label="🌐 網頁版道場", style=discord.ButtonStyle.primary, row=0)
         btn_arcade.callback = self.on_arcade
         self.add_item(btn_arcade)
 
@@ -1957,25 +2000,7 @@ class DailyHubView(discord.ui.View):
 
     async def on_arcade(self, interaction: discord.Interaction):
         record_daily_activity(interaction.user.id)
-        embed = discord.Embed(
-            title="🌸【日語沉浸式學習遊樂園】網頁版 2.0 已就緒！",
-            description=(
-                "告別網路延遲與死記指令！專為零基礎與日語愛好者打造的 **7 大沉浸式遊樂模組**：\n\n"
-                "🎮 **1. 五十音極速消消樂**：0ms 敲擊連擊、Combo 音效、30 秒限時狂熱！\n"
-                "🎤 **2. J-POP KTV 歌詞電台**：10 首正版原音、聽力挖空挑戰、跟唱秘訣！\n"
-                "🏪 **3. 超商/居酒屋實戰模擬器**：Lawson 櫃台、居酒屋乾杯、拉麵店對話！\n"
-                "🍱 **4. 互動發聲菜單牆**：燒肉、壽司、居酒屋必點「これ、一つください！」\n"
-                "🎰 **5. 秋葉原盲盒扭蛋機**：擬真 360 度轉盤動效、抽取 UR 動漫台詞！\n"
-                "🖌️ **6. 智能手寫評分道場**：46 假名米字格、筆順動畫示範、三星評分！\n"
-                "📻 **7. 五十音沉浸循環輪播**：日系大字排版、自動朗讀、口訣字源！\n\n"
-                "📂 **如何在電腦上一鍵打開？**\n"
-                "在您的電腦 `Japanese_Learning` 資料夾中：\n"
-                "👉 直接雙擊：**`開啟日語遊樂園.bat`** 或 **`index.html`**\n"
-                "即可在瀏覽器中盡情享受完全零延遲的極致聲光體驗！✨"
-            ),
-            color=discord.Color.from_rgb(255, 107, 139)
-        )
-        await interaction.response.send_message(embed=embed, ephemeral=True)
+        await interaction.response.send_message(embed=build_web_links_embed(), view=build_web_links_view(), ephemeral=True)
 
     async def on_roleplay(self, interaction: discord.Interaction):
         record_daily_activity(interaction.user.id)
@@ -2396,7 +2421,7 @@ async def scheduled_minute_checker():
                     await send_dm(embed=song_embed, view=song_view)
 
                 await send_dm(
-                    "🌸 **日語一鍵直達中樞**：免記指令，點擊按鈕隨時探索網頁遊樂園、超商實戰或抽籤！",
+                    "🌸 **日語一鍵直達中樞**：免記指令，點擊按鈕隨時打開網頁版道場、超商實戰或抽籤！",
                     view=hub_view
                 )
                 advance_kana_day(target_user_id)
@@ -2450,7 +2475,7 @@ async def scheduled_minute_checker():
                     remove_temp_file(sc_voice_path)
 
                 await send_dm(
-                    "🌸 **日語一鍵直達中樞**：免記指令，點擊按鈕隨時探索網頁遊樂園、聽流行歌或抽籤！",
+                    "🌸 **日語一鍵直達中樞**：免記指令，點擊按鈕隨時打開網頁版道場、聽流行歌或抽籤！",
                     view=hub_view
                 )
                 advance_kana_day(target_user_id)
@@ -2473,7 +2498,7 @@ async def scheduled_minute_checker():
                     await send_dm(embed=embed, view=view)
 
                 await send_dm(
-                    "🌸 **週末日語遊樂園放鬆推薦**：電腦雙擊打開 `開啟日語遊樂園.bat` 體驗 0 延遲消消樂與歌詞電台！",
+                    f"🌸 **週末放鬆推薦**：到網頁版玩五十音消除遊戲、做今日挑戰 👉 {web_url('#/kana/game')}",
                     view=hub_view
                 )
                 sent_any = True
@@ -2995,7 +3020,7 @@ async def help_command(interaction: discord.Interaction):
     )
     embed.add_field(
         name="🎡 `/arcade`",
-        value="【日語沉浸遊樂園】一鍵打開消消樂、J-POP 歌詞電台、盲盒扭蛋機與手寫道場！",
+        value="【網頁版道場】一鍵打開網站：今日挑戰、單字卡、何博士五十音課、手寫板，手機電腦都能用！",
         inline=False
     )
     embed.add_field(
@@ -3070,7 +3095,7 @@ async def help_command(interaction: discord.Interaction):
 # ====================================================
 # 🌸 /hub 指令 (日語功能一鍵直達中樞：免記任何指令！)
 # ====================================================
-@bot.tree.command(name="hub", description="🌸【一鍵直達中樞】免記任何指令！打開網頁遊樂園、超商實戰、美食菜單、聽J-POP與御神籤")
+@bot.tree.command(name="hub", description="🌸【一鍵直達中樞】免記任何指令！打開網頁版道場、超商實戰、美食菜單、聽J-POP與御神籤")
 async def hub_command(interaction: discord.Interaction):
     record_daily_activity(interaction.user.id)
     embed = discord.Embed(
@@ -3078,7 +3103,7 @@ async def hub_command(interaction: discord.Interaction):
         description=(
             "您好！我們已全面升級為**「主動互動中樞」**，您**完全不需要死記任何英文指令**！\n\n"
             "👇 **直接點擊下方按鈕，即可秒速開啟您想體驗的日語模組：**\n\n"
-            "• 🌸 **0 延遲日語遊樂園**：電腦雙擊即可暢玩消消樂、歌詞電台與道場\n"
+            "• 🌐 **網頁版道場**：今日挑戰、單字卡、何博士五十音課，手機電腦都能開\n"
             "• 🏪 **超商/居酒屋實戰**：Lawson 微波/袋子、居酒屋乾杯、拉麵硬度應答\n"
             "• 🎵 **聽 J-POP 歌詞**：YOASOBI、米津玄師等神曲原音與名師白話導讀\n"
             "• 🍱 **美食菜單速查**：燒肉部位、壽司魚種與「これ、一つください！」\n"
@@ -3296,12 +3321,9 @@ async def write_command(interaction: discord.Interaction):
             "但別擔心！我們為您量身打造了專屬的**「互動手寫練習網頁」**：\n\n"
             "🎨 **手寫板三大特色**：\n"
             "1. **傳統米字格 ＋ 虛線描紅**：背景帶有半透明假名字形，照著描絕不走樣！\n"
-            "2. **毛筆墨水筆刷**：支援手指在手機螢幕上觸控塗鴉，或用電腦滑鼠書寫。\n"
-            "3. **一鍵切換與清除**：內建「あ・い・う・え・お・こ・れ」等核心假名與記憶口訣。\n\n"
-            "📂 **如何打開練習板？**\n"
-            "在您電腦的 `Japanese_Learning` 資料夾中，直接雙擊打開：\n"
-            "👉 **`handwriting.html`**\n"
-            "即可在任何瀏覽器中盡情練字囉！"
+            "2. **手機觸控、電腦滑鼠都能寫**。\n"
+            "3. **全部 46 個假名**，附記憶口訣，一鍵切換與清除。\n\n"
+            "👇 **點下方按鈕直接打開手寫板**（何博士五十音課裡也有描寫練習）"
         ),
         color=discord.Color.from_rgb(230, 120, 40)
     )
@@ -3315,7 +3337,7 @@ async def write_command(interaction: discord.Interaction):
         inline=False
     )
     embed.set_footer(text="手腦並用寫過一次，記憶深刻 10 倍！")
-    await interaction.response.send_message(embed=embed)
+    await interaction.response.send_message(embed=embed, view=build_web_links_view(["handwriting.html", "#/hobi"]))
 
 
 # /plan 指令 (全方位學習計畫：平日通勤、假日沉浸與完整路線圖)
@@ -4271,29 +4293,12 @@ async def kana_game_command(interaction: discord.Interaction):
 
 
 # ====================================================
-# 🌸 /arcade 指令 (日語沉浸式學習遊樂園網頁版)
+# 🌐 /arcade 指令（打開網頁版日語學習道場）
 # ====================================================
-@bot.tree.command(name="arcade", description="🌸【日語沉浸遊樂園】一鍵打開 0 延遲消消樂、J-POP 歌詞電台、盲盒扭蛋機與手寫道場！")
+@bot.tree.command(name="arcade", description="🌐【網頁版道場】一鍵打開網站：今日挑戰、單字卡、何博士五十音課、手寫板")
 async def arcade_command(interaction: discord.Interaction):
     record_daily_activity(interaction.user.id)
-    embed = discord.Embed(
-        title="🌸【日語沉浸式學習遊樂園】網頁版已升級登場！",
-        description=(
-            "告別網路延遲！專為零基礎與日語愛好者打造的 **5 大沉浸式遊樂模組**：\n\n"
-            "🎮 **1. 五十音極速消消樂**：0ms 敲擊連擊、Combo 音效、30 秒限時狂熱！\n"
-            "🎤 **2. J-POP KTV 歌詞電台**：10 首正版原音、積木拆字浮窗、跟唱密技！\n"
-            "🎰 **3. 秋葉原盲盒扭蛋機**：擬真轉盤動效、抽取 UR 動漫台詞與御神籤！\n"
-            "🖌️ **4. 智能手寫評分道場**：46 假名米字格、筆順動畫示範、三星評分！\n"
-            "📻 **5. 五十音沉浸循環輪播**：日系大字排版、自動定時朗讀、口訣字源！\n\n"
-            "📂 **如何開啟網頁遊樂園？**\n"
-            "在您電腦的 `Japanese_Learning` 資料夾中：\n"
-            "👉 直接雙擊：**`開啟日語遊樂園.bat`** 或 **`index.html`**\n"
-            "即可在瀏覽器中盡情享受完全零延遲的極致聲光體驗！✨"
-        ),
-        color=discord.Color.from_rgb(255, 107, 139)
-    )
-    embed.set_footer(text="電腦瀏覽器直接開啟，支援完整鍵盤、滑鼠與音效互動！")
-    await interaction.response.send_message(embed=embed)
+    await interaction.response.send_message(embed=build_web_links_embed(), view=build_web_links_view())
 
 
 def _acquire_single_instance_lock():
