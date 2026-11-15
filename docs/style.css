@@ -247,3 +247,54 @@ textarea { min-height: 90px; resize: vertical; font-family: var(--jp); }
   width: min(320px, 100%); aspect-ratio: 1; border: 2px solid var(--border); border-radius: 12px;
   background: var(--surface); touch-action: none; cursor: crosshair;
 }
+
+/* ---------- 🎬 諧音短影音 ---------- */
+.short-wrap { max-width: 420px; margin: 0 auto; }
+.short-stage {
+  position: relative; width: min(100%, calc(72vh * 9 / 16)); aspect-ratio: 9 / 16; margin: 0 auto;
+  border-radius: 22px; overflow: hidden; color: #fff; box-shadow: var(--shadow);
+  background: radial-gradient(120% 80% at 20% 0%, #ff8fab 0%, #d6456b 38%, #3a1430 100%);
+  user-select: none; touch-action: pan-x;
+}
+.short-stage .sc {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 48px 22px 28px; text-align: center;
+}
+.short-stage .sc > *:not(.sc-bg) { position: relative; }
+.sc-bg {
+  position: absolute; inset: 0; background-size: cover; background-position: center; opacity: .32;
+  animation: kenburns 14s ease-out forwards;
+}
+.sc-tag { position: absolute !important; top: 14px; left: 16px; right: 16px; font-size: .82rem; opacity: .85; text-align: left; }
+.sc-emoji { font-size: 5.2rem; line-height: 1.1; font-family: var(--jp); font-weight: 900; }
+.sc-title { font-size: 1.55rem; font-weight: 800; line-height: 1.4; }
+.sc-sub { font-size: .98rem; opacity: .92; line-height: 1.7; max-width: 32ch; }
+.sc-jp { font-family: var(--jp); font-weight: 900; font-size: 2.2rem; line-height: 1.35; text-shadow: 0 2px 12px rgba(0, 0, 0, .25); }
+.sc-jp.small-jp { font-size: 1.25rem; opacity: .85; }
+.sc-romaji { font-style: italic; opacity: .85; }
+.short-stage .md b, .short-stage b { color: #ffe27a; }
+.short-stage .btn { background: rgba(255, 255, 255, .16); border-color: rgba(255, 255, 255, .35); color: #fff; }
+.short-stage .mic-result { color: var(--text); width: 100%; }
+.pun { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 6px; max-width: 34ch; }
+.pun span {
+  display: inline-block; font-size: 2.1rem; font-weight: 900; opacity: .3; transform: scale(.9);
+  transition: opacity .18s, transform .18s, color .18s;
+}
+.pun span.on { opacity: 1; color: #ffe27a; transform: scale(1.12); }
+.sc-story-wrap { justify-content: flex-start !important; padding-top: 52px !important; }
+.sc-story { text-align: left; font-size: 1.02rem; line-height: 1.8; width: 100%; }
+.sc-story .ln { opacity: 0; animation: fadeUp .5s ease forwards; margin-bottom: 4px; }
+.short-progress { display: flex; gap: 4px; margin-bottom: 8px; }
+.short-progress .seg { flex: 1; height: 4px; border-radius: 4px; background: var(--surface-2); }
+.short-progress .seg.done { background: color-mix(in srgb, var(--accent) 55%, var(--surface-2)); }
+.short-progress .seg.on { background: var(--accent); }
+.short-ctrl { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
+.pop { animation: pop .45s cubic-bezier(.2, 1.4, .4, 1) both; }
+.fade-up { animation: fadeUp .5s ease .15s both; }
+.fade-up.d2 { animation-delay: .45s; }
+@keyframes pop { from { transform: scale(.4); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes fadeUp { from { transform: translateY(14px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes kenburns { from { transform: scale(1); } to { transform: scale(1.12) translate(-2%, -2%); } }
+@media (prefers-reduced-motion: reduce) {
+  .pop, .fade-up, .sc-bg, .sc-story .ln { animation: none !important; opacity: 1 !important; }
+}

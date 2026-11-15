@@ -67,6 +67,18 @@
     if (jaVoice) u.voice = jaVoice;
     u.rate = rate || Number(lsGet("jp_rate", 0.8)) || 0.8;
     speechSynthesis.speak(u);
+    return u;
+  }
+  // 念完（或逾時）才 resolve，給自動播放的短影音對時間用
+  function speakAsync(text, rate) {
+    return new Promise((resolve) => {
+      const t = speakable(text);
+      const guess = 900 + t.length * (rate && rate < 0.7 ? 420 : 260);
+      const timer = setTimeout(resolve, guess + 2500);
+      const u = "speechSynthesis" in window ? speak(text, rate) : null;
+      if (!u) { clearTimeout(timer); setTimeout(resolve, Math.min(guess, 2500)); return; }
+      u.onend = u.onerror = () => { clearTimeout(timer); resolve(); };
+    });
   }
   const speakBtn = (text, label = "🔊") => `<button class="btn small speak" data-speak="${esc(text)}" title="朗讀">${label}</button>`;
   document.addEventListener("click", (e) => {
@@ -276,7 +288,7 @@
 
   /* ---------------- 頁面 ---------------- */
   const NAV = [
-    ["", "🏠 首頁"], ["daily", "🗓️ 挑戰"], ["cards", "🃏 單字卡"], ["quest", "⚔️ 闖關"], ["kana", "🔤 五十音"], ["hobi", "👨‍🏫 何博士課"], ["quiz", "🎯 測驗"],
+    ["", "🏠 首頁"], ["daily", "🗓️ 挑戰"], ["cards", "🃏 單字卡"], ["quest", "⚔️ 闖關"], ["kana", "🔤 五十音"], ["hobi", "👨‍🏫 何博士課"], ["shorts", "🎬 諧音短片"], ["quiz", "🎯 測驗"],
     ["talk", "🍜 會話"], ["grammar", "🧩 文法"], ["speak", "🗣️ 跟讀"], ["travel", "✈️ 旅遊"],
     ["anime", "🎌 動漫"], ["songs", "🎐 童謡"], ["news", "📰 新聞"], ["plan", "📋 計畫"], ["me", "👑 我的"],
   ];
@@ -526,7 +538,7 @@
             <div class="romaji">${esc(q.romaji)}</div>
             <div class="small">${esc(q.phonetic)}</div>
             <p><b>${esc(q.meaning)}</b></p>
-            <div class="row">${speakBtn(q.phrase, "🔊 正常")}<button class="btn small speak" data-speak="${esc(q.phrase)}" data-rate="0.55">🐢 慢速</button>${micBtn(q.phrase)}</div>
+            <div class="row">${speakBtn(q.phrase, "🔊 正常")}<button class="btn small speak" data-speak="${esc(q.phrase)}" data-rate="0.55">🐢 慢速</button>${micBtn(q.phrase)}<a class="btn small" href="#/shorts/quest.${q.level}">🎬 諧音短片</a></div>
           </div>
           <div class="box"><b>📍 使用情境</b><div class="md small">${md(q.scenario)}</div></div>
           <div class="box gold md small">${md(q.mnemonic_story)}</div>
@@ -1225,6 +1237,157 @@
   };
 
   // ===== 動漫（/anime） =====
+  /* ---------------- 🎬 諧音短影音：圖＋日文發音＋中文諧音＋記憶故事，自動播放 ---------------- */
+  const SHORT_SERIES = [["quest", "⚔️ 闖關金句"], ["anime", "🎌 動漫台詞"], ["kana", "🔤 五十音"]];
+  const emojiOf = (s, d = "🎬") => (String(s || "").match(/\p{Extended_Pictographic}/gu) || [d]).pop();
+  const stripEmoji = (s) => String(s || "").replace(/[\p{Extended_Pictographic}️]/gu, "").trim();
+  const punTokens = (p) => String(p || "").replace(/[【】]/g, "").trim().split(/\s+/).filter(Boolean);
+  function shortClips(series) {
+    if (series === "anime") {
+      return Object.values(D.anime).map((a) => ({
+        id: a.id, emoji: emojiOf(a.anime), tag: `${stripEmoji(a.anime)}・${a.character}`, title: a.meaning,
+        jp: a.quote, reading: a.furigana, romaji: a.romaji, puns: punTokens(a.phonetic), story: a.scene, image: "",
+      }));
+    }
+    if (series === "kana") {
+      return D.kanaCards.map((c) => ({
+        id: c.index, emoji: c.hira, tag: `五十音・${c.row}`, title: `${c.hira}・${c.kata}（${c.romaji}）`,
+        jp: c.hira, reading: "", romaji: c.romaji, puns: [], soundTip: c.sound_tip, image: "",
+        story: `🧠 ${c.mnemonic}` + (c.vocab ? `\n📖 單字：**${c.vocab}** ${c.vocab_tw || ""}` : ""),
+        say: c.vocab ? c.vocab.split(/\s*[（(]/)[0] : c.hira,
+      }));
+    }
+    return Object.values(D.quests).map((q) => ({
+      id: q.level, emoji: emojiOf(q.title), tag: stripEmoji(q.title), title: q.meaning,
+      jp: q.phrase, reading: "", romaji: q.romaji, puns: punTokens(q.phonetic),
+      story: q.mnemonic_story, scene: q.scenario, image: q.card_image || "",
+    }));
+  }
+
+  pages.shorts = (arg) => {
+    const [seriesArg, startArg] = String(arg || "").split(".");
+    const series = SHORT_SERIES.some(([k]) => k === seriesArg) ? seriesArg : "quest";
+    const clips = shortClips(series);
+    const posKey = "jp_shorts_" + series;
+    let idx = Math.min(clips.length - 1, Math.max(0, startArg !== undefined ? clips.findIndex((c) => String(c.id) === startArg) : Number(lsGet(posKey, 0)) || 0));
+    if (idx < 0) idx = 0;
+    $app.innerHTML = `<h1>🎬 諧音短影音</h1>
+      <p class="lead">像滑短影音一樣學：看圖 → 聽日文 → 跟著中文諧音念 → 記憶故事 → 換你說。上下滑或按 ⏮ ⏭ 換一支。</p>
+      <div class="row" style="margin-bottom:12px">${SHORT_SERIES.map(([k, t]) => `<a class="chip ${k === series ? "active" : ""}" href="#/shorts/${k}">${t}</a>`).join("")}</div>
+      <div class="short-wrap">
+        <div class="short-progress" id="sProg"></div>
+        <div class="short-stage" id="stage"></div>
+        <div class="short-ctrl">
+          <button class="btn" id="sPrev" title="上一支">⏮</button>
+          <button class="btn primary" id="sPlay" title="暫停／播放">⏸ 暫停</button>
+          <button class="btn" id="sReplay" title="重播">🔁</button>
+          <button class="btn" id="sNext" title="下一支">⏭</button>
+        </div>
+        <div class="spread small muted" style="margin-top:6px"><span id="sCount"></span>
+          <label><input type="checkbox" id="sAuto" ${lsGet("jp_shorts_auto", "1") === "1" ? "checked" : ""}> 自動播下一支</label></div>
+      </div>
+      <p class="small muted" style="text-align:center;margin-top:10px">⌨️ ← → 換片・空白鍵暫停｜諧音只是幫你先開口，最後還是要照日文發音念 😉</p>`;
+    const stage = document.getElementById("stage"), prog = document.getElementById("sProg");
+    const playBtn = document.getElementById("sPlay"), autoBox = document.getElementById("sAuto");
+    let run = 0, playing = true;
+    const SCENES = 5;
+    const wait = (ms) => new Promise((r) => later(r, ms));
+    const setProg = (s) => { prog.innerHTML = Array.from({ length: SCENES }, (_, i) => `<div class="seg ${i < s ? "done" : i === s ? "on" : ""}"></div>`).join(""); };
+    const bg = (c) => (c.image ? `<div class="sc-bg" style="background-image:url('${esc(c.image)}')"></div>` : "");
+
+    async function play(i) {
+      const my = ++run;
+      idx = (i + clips.length) % clips.length;
+      lsSet(posKey, idx);
+      const c = clips[idx];
+      document.getElementById("sCount").textContent = `${idx + 1} / ${clips.length}`;
+      const alive = () => my === run && stage.isConnected;
+      const scenes = [
+        async () => { // 1. 情境：圖＋中文意思
+          stage.innerHTML = `<div class="sc">${bg(c)}<div class="sc-tag">${esc(c.tag)}</div>
+            <div class="sc-emoji pop">${esc(c.emoji)}</div><div class="sc-title fade-up">${esc(c.title)}</div>
+            ${c.scene ? `<div class="sc-sub fade-up d2">${md(c.scene)}</div>` : ""}</div>`;
+          await wait(c.scene ? 3600 : 2400);
+        },
+        async () => { // 2. 日文原句，標準語速
+          stage.innerHTML = `<div class="sc"><div class="sc-tag">🗣️ 聽日文</div>
+            <div class="sc-jp pop">${esc(c.jp)}</div>
+            ${c.reading ? `<div class="sc-sub fade-up">${esc(c.reading)}</div>` : ""}
+            <div class="sc-romaji fade-up d2">${esc(c.romaji)}</div></div>`;
+          await speakAsync(c.say || c.jp);
+          await wait(500);
+        },
+        async () => { // 3. 中文諧音卡拉 OK（五十音改為發音技巧）
+          if (!c.puns.length) {
+            stage.innerHTML = `<div class="sc"><div class="sc-tag">👄 發音技巧</div><div class="sc-emoji pop">${esc(c.jp)}</div>
+              <div class="sc-sub fade-up">${esc(c.soundTip || "")}</div></div>`;
+            await speakAsync(c.jp, 0.6); await wait(400); await speakAsync(c.jp, 0.6); await wait(600);
+            return;
+          }
+          stage.innerHTML = `<div class="sc"><div class="sc-tag">🎤 跟著諧音念（慢速）</div>
+            <div class="pun">${c.puns.map((t) => `<span>${esc(t)}</span>`).join("")}</div>
+            <div class="sc-jp small-jp fade-up">${esc(c.jp)}</div></div>`;
+          const spans = [...stage.querySelectorAll(".pun span")];
+          const speech = speakAsync(c.jp, 0.6);
+          const step = Math.max(260, Math.min(700, (speakable(c.jp).length * 420) / spans.length));
+          for (const sp of spans) { if (!alive()) return; sp.classList.add("on"); await wait(step); }
+          await speech;
+          await wait(700);
+        },
+        async () => { // 4. 記憶故事（有圖卡就當背景）
+          const lines = String(c.story || "").split("\n").map((l) => l.trim()).filter(Boolean);
+          stage.innerHTML = `<div class="sc sc-story-wrap">${bg(c)}<div class="sc-tag">📖 記憶故事</div>
+            <div class="sc-story">${lines.map((l, k) => `<div class="ln" style="animation-delay:${k * 0.55}s">${md(l)}</div>`).join("")}</div></div>`;
+          await wait(Math.min(11000, 2600 + lines.join("").length * 55));
+        },
+        async () => { // 5. 換你說
+          stage.innerHTML = `<div class="sc"><div class="sc-tag">🎙️ 換你說！</div>
+            <div class="sc-emoji pop">🙋</div><div class="sc-jp">${esc(c.jp)}</div>
+            <div class="row" style="justify-content:center">${speakBtn(c.say || c.jp, "🔊 再聽")}${micBtn(c.jp, c.reading)}</div>
+            ${SR ? "" : `<div class="sc-sub">大聲念 3 次！</div>`}</div>`;
+          activity();
+          await wait(autoBox.checked ? 4500 : 600000);
+        },
+      ];
+      for (let s = 0; s < scenes.length; s++) {
+        while (!playing) { await wait(200); if (!alive()) return; }
+        if (!alive()) return;
+        setProg(s);
+        await scenes[s]();
+        if (!alive()) return;
+      }
+      setProg(SCENES);
+      if (autoBox.checked && alive()) { await wait(600); if (alive()) play(idx + 1); }
+    }
+
+    const setPlaying = (on) => {
+      playing = on;
+      playBtn.textContent = on ? "⏸ 暫停" : "▶ 播放";
+      if (!on && "speechSynthesis" in window) speechSynthesis.cancel();
+    };
+    playBtn.addEventListener("click", () => setPlaying(!playing));
+    document.getElementById("sPrev").addEventListener("click", () => { setPlaying(true); play(idx - 1); });
+    document.getElementById("sNext").addEventListener("click", () => { setPlaying(true); play(idx + 1); });
+    document.getElementById("sReplay").addEventListener("click", () => { setPlaying(true); play(idx); });
+    autoBox.addEventListener("change", () => lsSet("jp_shorts_auto", autoBox.checked ? "1" : "0"));
+    // 手機上下滑換片
+    let touchY = null;
+    stage.addEventListener("touchstart", (e) => { touchY = e.touches[0].clientY; }, { passive: true });
+    stage.addEventListener("touchend", (e) => {
+      if (touchY === null) return;
+      const dy = e.changedTouches[0].clientY - touchY;
+      touchY = null;
+      if (Math.abs(dy) > 60) { setPlaying(true); play(idx + (dy < 0 ? 1 : -1)); }
+    });
+    onPage(document, "keydown", (e) => {
+      if (e.target.closest && e.target.closest("input, textarea, select")) return;
+      if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); setPlaying(true); play(idx + 1); }
+      else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); setPlaying(true); play(idx - 1); }
+      else if (e.code === "Space") { e.preventDefault(); setPlaying(!playing); }
+    });
+    play(idx);
+  };
+
   pages.anime = () => {
     $app.innerHTML = `<h1>🎌 動漫名台詞教室</h1><p class="lead">用最熱血的台詞學口語、語尾與文法。</p>
       <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">${Object.values(D.anime).map((a) => `
@@ -1232,7 +1395,7 @@
         <div class="jp" style="font-size:1.3rem;margin-top:6px">${esc(a.quote)}</div>
         <div class="furi">${esc(a.furigana)}</div><div class="romaji">${esc(a.romaji)}</div><div class="small">${esc(a.phonetic)}</div>
         <p><b>${esc(a.meaning)}</b></p>
-        <div class="row">${speakBtn(a.quote, "🔊 正常")}<button class="btn small speak" data-speak="${esc(a.quote)}" data-rate="0.55">🐢 慢速</button>${micBtn(a.quote, a.furigana)}</div>
+        <div class="row">${speakBtn(a.quote, "🔊 正常")}<button class="btn small speak" data-speak="${esc(a.quote)}" data-rate="0.55">🐢 慢速</button>${micBtn(a.quote, a.furigana)}<a class="btn small" href="#/shorts/anime.${esc(a.id)}">🎬 諧音短片</a></div>
         <details style="margin-top:8px"><summary class="small">📖 場景與文法解析</summary>
           <p class="small">${md(a.scene)}</p>
           <div class="small box md">${md(Array.isArray(a.grammar_breakdown) ? a.grammar_breakdown.join("\n") : a.grammar_breakdown)}</div>
