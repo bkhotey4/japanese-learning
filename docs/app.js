@@ -913,6 +913,7 @@
   /* ---------------- 單字卡：間隔重複複習（簡化版 SM-2，類似 Anki） ---------------- */
   const addDays = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return ymd(d); };
   const DECKS = {
+    pun: { name: "😂 諧音單字", build: () => (D.punWords || []).map((w) => ({ id: "pun:" + w.word, front: w.word, reading: `${w.kana}｜${w.romaji}｜諧音：${w.pun}`, back: w.meaning, extra: `${w.emoji} ${w.scene}\n📝 ${w.example}（${w.example_zh}）`, say: w.kana })) },
     kana: { name: "🔤 五十音", build: () => D.kanaCards.map((c) => ({ id: "kana:" + c.hira, front: c.hira, reading: `${c.romaji}・片假名 ${c.kata}`, back: c.romaji, extra: `🧠 ${c.mnemonic}`, say: c.hira })) },
     quest: { name: "⚔️ 闖關句子", build: () => Object.values(D.quests).map((q) => ({ id: "quest:" + q.level, front: q.phrase, reading: q.romaji, back: q.meaning, extra: q.scenario, say: q.phrase })) },
     phrase: { name: "🍜 情境會話", build: () => Object.values(D.scenarios).flatMap((s) => s.phrases.map((p) => ({ id: "phrase:" + p.japanese, front: p.japanese, reading: `${p.furigana}｜${p.romaji}`, back: p.meaning, extra: p.usage, say: p.japanese }))) },
@@ -1238,11 +1239,18 @@
 
   // ===== 動漫（/anime） =====
   /* ---------------- 🎬 諧音短影音：圖＋日文發音＋中文諧音＋記憶故事，自動播放 ---------------- */
-  const SHORT_SERIES = [["quest", "⚔️ 闖關金句"], ["anime", "🎌 動漫台詞"], ["kana", "🔤 五十音"]];
+  const SHORT_SERIES = [["pun", "😂 諧音單字"], ["quest", "⚔️ 闖關金句"], ["anime", "🎌 動漫台詞"], ["kana", "🔤 五十音"]];
   const emojiOf = (s, d = "🎬") => (String(s || "").match(/\p{Extended_Pictographic}/gu) || [d]).pop();
   const stripEmoji = (s) => String(s || "").replace(/[\p{Extended_Pictographic}️]/gu, "").trim();
   const punTokens = (p) => String(p || "").replace(/[【】]/g, "").trim().split(/\s+/).filter(Boolean);
   function shortClips(series) {
+    if (series === "pun") {
+      return (D.punWords || []).map((w, k) => ({
+        id: k, card: true, emoji: w.emoji, tag: "😂 諧音單字", title: w.meaning,
+        jp: w.word, reading: w.kana, romaji: w.romaji, pun: w.pun, puns: [...w.pun], story: w.scene,
+        example: w.example, exampleZh: w.example_zh, say: w.kana, image: "",
+      }));
+    }
     if (series === "anime") {
       return Object.values(D.anime).map((a) => ({
         id: a.id, emoji: emojiOf(a.anime), tag: `${stripEmoji(a.anime)}・${a.character}`, title: a.meaning,
@@ -1266,7 +1274,7 @@
 
   pages.shorts = (arg) => {
     const [seriesArg, startArg] = String(arg || "").split(".");
-    const series = SHORT_SERIES.some(([k]) => k === seriesArg) ? seriesArg : "quest";
+    const series = SHORT_SERIES.some(([k]) => k === seriesArg) ? seriesArg : SHORT_SERIES[0][0];
     const clips = shortClips(series);
     const posKey = "jp_shorts_" + series;
     let idx = Math.min(clips.length - 1, Math.max(0, startArg !== undefined ? clips.findIndex((c) => String(c.id) === startArg) : Number(lsGet(posKey, 0)) || 0));
@@ -1303,13 +1311,31 @@
       document.getElementById("sCount").textContent = `${idx + 1} / ${clips.length}`;
       const alive = () => my === run && stage.isConnected;
       const scenes = [
-        async () => { // 1. 情境：圖＋中文意思
+        async () => { // 1. 情境：圖＋中文意思（諧音單字：先看好笑的畫面）
+          if (c.card) {
+            stage.innerHTML = `<div class="sc"><div class="sc-tag">${esc(c.tag)}</div>
+              <div class="sc-emoji pop">${esc(c.emoji)}</div><div class="sc-title fade-up">${esc(c.story)}</div></div>`;
+            await wait(3200);
+            return;
+          }
           stage.innerHTML = `<div class="sc">${bg(c)}<div class="sc-tag">${esc(c.tag)}</div>
             <div class="sc-emoji pop">${esc(c.emoji)}</div><div class="sc-title fade-up">${esc(c.title)}</div>
             ${c.scene ? `<div class="sc-sub fade-up d2">${md(c.scene)}</div>` : ""}</div>`;
           await wait(c.scene ? 3600 : 2400);
         },
-        async () => { // 2. 日文原句，標準語速
+        async () => { // 2. 日文原句，標準語速（諧音單字：單字卡）
+          if (c.card) {
+            stage.innerHTML = `<div class="sc"><div class="sc-tag">🗣️ 聽日文</div>
+              <div class="pun-card pop">
+                <div class="pc-zh">${esc(c.title)}</div>
+                <div class="pc-jp">${esc(c.jp)}<span>【${esc(c.reading)}】</span></div>
+                <div class="pc-romaji">${esc(c.romaji)}</div>
+                <div class="pc-pun">諧音：<b>${esc(c.pun)}</b></div>
+              </div></div>`;
+            await speakAsync(c.say);
+            await wait(900);
+            return;
+          }
           stage.innerHTML = `<div class="sc"><div class="sc-tag">🗣️ 聽日文</div>
             <div class="sc-jp pop">${esc(c.jp)}</div>
             ${c.reading ? `<div class="sc-sub fade-up">${esc(c.reading)}</div>` : ""}
@@ -1326,15 +1352,23 @@
           }
           stage.innerHTML = `<div class="sc"><div class="sc-tag">🎤 跟著諧音念（慢速）</div>
             <div class="pun">${c.puns.map((t) => `<span>${esc(t)}</span>`).join("")}</div>
-            <div class="sc-jp small-jp fade-up">${esc(c.jp)}</div></div>`;
+            <div class="sc-jp small-jp fade-up">${esc(c.jp)}${c.card ? `【${esc(c.reading)}】` : ""}</div></div>`;
           const spans = [...stage.querySelectorAll(".pun span")];
-          const speech = speakAsync(c.jp, 0.6);
-          const step = Math.max(260, Math.min(700, (speakable(c.jp).length * 420) / spans.length));
+          const speech = speakAsync(c.say || c.jp, 0.6);
+          const step = Math.max(260, Math.min(700, (speakable(c.say || c.jp).length * 420) / spans.length));
           for (const sp of spans) { if (!alive()) return; sp.classList.add("on"); await wait(step); }
           await speech;
           await wait(700);
         },
-        async () => { // 4. 記憶故事（有圖卡就當背景）
+        async () => { // 4. 記憶故事（有圖卡就當背景）；諧音單字改成例句
+          if (c.example) {
+            stage.innerHTML = `<div class="sc"><div class="sc-tag">📝 例句</div>
+              <div class="sc-jp fade-up" style="font-size:1.7rem">${esc(c.example)}</div>
+              <div class="sc-sub fade-up d2">${esc(c.exampleZh)}</div></div>`;
+            await speakAsync(c.example);
+            await wait(1200);
+            return;
+          }
           const lines = String(c.story || "").split("\n").map((l) => l.trim()).filter(Boolean);
           stage.innerHTML = `<div class="sc sc-story-wrap">${bg(c)}<div class="sc-tag">📖 記憶故事</div>
             <div class="sc-story">${lines.map((l, k) => `<div class="ln" style="animation-delay:${k * 0.55}s">${md(l)}</div>`).join("")}</div></div>`;

@@ -91,6 +91,6 @@ WEB_SETTINGS = {
     # 單字卡（間隔重複）
     "srs_new_per_day": 10,
     "srs_new_per_day_choices": [5, 10, 15, 20, 30],
-    "srs_default_decks": ["kana", "quest", "phrase"],
+    "srs_default_decks": ["pun", "kana", "quest", "phrase"],
     "srs_mature_days": 21,
 }

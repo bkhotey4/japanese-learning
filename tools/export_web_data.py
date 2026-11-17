@@ -25,6 +25,7 @@ from data.news_data import NHK_NEWS_ARTICLES
 from data.omikuji_data import OMIKUJI_DATA
 from data.phrases_data import SCENARIOS
 from data.progress_manager import BADGES_INFO
+from data.pun_words import PUN_WORDS
 from data.quest_data import QUESTS
 from data.quiz_data import QUIZ_QUESTIONS
 from data.roleplay_data import ROLEPLAY_SCENARIOS
@@ -92,6 +93,12 @@ def validate(data):
         quiz(q, f"quiz[{i}]")
     for i, q in enumerate(data["katakanaQuizzes"]):
         quiz(q, f"katakanaQuizzes[{i}]")
+    seen_words = set()
+    for i, w in enumerate(data["punWords"]):
+        for f in ("word", "kana", "romaji", "meaning", "pun", "scene", "emoji", "example", "example_zh"):
+            need(text(w.get(f)), f"punWords[{i}]: 缺 {f}")
+        need(w.get("word") not in seen_words, f"punWords[{i}]: 單字 {w.get('word')!r} 重複")
+        seen_words.add(w.get("word"))
     levels = sorted(q["level"] for q in data["quests"].values())
     need(levels == list(range(1, len(levels) + 1)), f"quests: 關卡編號要從 1 連號，目前是 {levels}")
     for k, q in data["quests"].items():
@@ -163,6 +170,7 @@ def main():
         "katakanaWords": KATAKANA_WORDS,
         "katakanaQuizzes": KATAKANA_QUIZZES,
         "doyo": DOYO_SONGS,
+        "punWords": PUN_WORDS,
         "hobi": HOBI_COURSE,
         "menu": MENU_CATEGORIES,
         "news": NHK_NEWS_ARTICLES,

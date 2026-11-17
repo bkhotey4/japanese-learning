@@ -298,3 +298,17 @@ textarea { min-height: 90px; resize: vertical; font-family: var(--jp); }
 @media (prefers-reduced-motion: reduce) {
   .pop, .fade-up, .sc-bg, .sc-story .ln { animation: none !important; opacity: 1 !important; }
 }
+
+/* 諧音單字卡（中文／日文【假名】／romaji／諧音） */
+.pun-card {
+  width: 100%; background: rgba(10, 20, 30, .55); border: 1px solid rgba(255, 255, 255, .25);
+  border-radius: 16px; padding: 18px 14px; display: grid; gap: 8px;
+  background-image: linear-gradient(rgba(255, 255, 255, .05) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, .05) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+.pun-card .pc-zh { font-size: 1.5rem; font-weight: 800; }
+.pun-card .pc-jp { font-family: var(--jp); font-size: 2rem; font-weight: 900; }
+.pun-card .pc-jp span { font-size: 1.1rem; font-weight: 700; opacity: .9; }
+.pun-card .pc-romaji { font-style: italic; opacity: .85; }
+.pun-card .pc-pun { font-size: 1.35rem; }
+.pun-card .pc-pun b { font-size: 1.7rem; }
