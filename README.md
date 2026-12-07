@@ -4,6 +4,42 @@
 
 ---
 
+## 📦 專案在哪裡？（新電腦從這裡開始）
+
+| 項目 | 位置 |
+| :--- | :--- |
+| 💻 程式碼（公開） | https://github.com/bkhotey4/japanese-learning |
+| 🔒 私人檔案（`.env` 金鑰、進度檔、歌詞、音樂、本機遊樂園） | https://github.com/bkhotey4/japanese-learning-private （Private，只有自己看得到） |
+| 🌐 網頁版（直接用，不用安裝） | https://bkhotey4.github.io/japanese-learning/ |
+
+### 在新電腦執行
+
+1. 先安裝 [Git](https://git-scm.com/download/win) 和 [Python 3.10](https://www.python.org/downloads/)（安裝時勾選 *Add Python to PATH*）。
+2. 在 PowerShell 下載程式碼：
+   ```powershell
+   git clone https://github.com/bkhotey4/japanese-learning.git Japanese_Learning
+   cd Japanese_Learning
+   ```
+3. 取回私人檔案（第一次會跳出 GitHub 登入視窗，登入自己的帳號即可）：
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File .\private_sync.ps1 setup https://github.com/bkhotey4/japanese-learning-private.git
+   ```
+4. 啟動 Discord bot：雙擊 `啟動機器人.bat`（第一次會自動建立 `venv` 並安裝套件）。
+   - 想要開機自動啟動、當掉自動重開：在「啟動」資料夾（`Win+R` 輸入 `shell:startup`）放一個捷徑，執行 `powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "<專案路徑>\bot_watchdog.ps1"`。
+
+### 日常同步
+
+| 要做什麼 | 指令 |
+| :--- | :--- |
+| 抓最新程式碼 | `git pull` |
+| 抓最新私人檔案 | `.\private_sync.ps1 pull` |
+| 上傳改過的私人檔案（`.env`、進度檔等） | `.\private_sync.ps1 push` |
+| 看私人檔案有沒有變動 | `.\private_sync.ps1 status` |
+
+> ⚠️ **bot 同一時間只能在一台電腦跑**：兩台同時跑會用同一個 token 互搶連線，`user_progress.json` 也會互相覆蓋。要換電腦跑，先把舊電腦的 bot 停掉，並在舊電腦 `push`、新電腦 `pull` 進度檔。
+
+---
+
 ## 🗺️ 學習路線圖（Roadmap）總覽
 
 ```mermaid
