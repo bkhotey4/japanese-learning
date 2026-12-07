@@ -26,6 +26,9 @@ arcade.html
 arcade_data.js
 arcade_data.json
 /index.html
+build_arcade_data.py
+generate_arcade_html.py
+開啟日語遊樂園.bat
 
 # 輪替後的日誌（bot.err.1 等）
 bot.err*
@@ -35,3 +38,6 @@ user_progress.json.tmp
 
 # 單一實例鎖檔（bot.py 執行時建立）
 bot.lock
+
+# 私人檔案的 git（由 private_sync.ps1 管理，推到私人 repo）
+.git-private/
